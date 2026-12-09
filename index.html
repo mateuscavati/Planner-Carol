@@ -73,6 +73,7 @@ main{padding:22px 22px 30px;min-height:70vh}
 .grid{display:grid;gap:18px}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
 .empty-s{color:var(--muted);font-weight:600;font-size:14px;margin:8px 0}
 .hint{color:var(--muted);font-size:13px;font-weight:600;margin:8px 0}
@@ -210,6 +211,8 @@ details summary{cursor:pointer;font-weight:800;color:var(--muted);margin-top:14p
 .stat.in{background:var(--sage-l);color:var(--green)}
 .stat.out{background:var(--coral-l);color:var(--wine-d)}
 .stat.bal{background:var(--wine);color:var(--cream)}
+.stat.prev{background:var(--mustard-l);color:#6b4a0e}
+.stat .sub{display:block;margin-top:6px;font-weight:700;font-size:13px;opacity:.85}
 .donutwrap{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
 .donut{width:170px;height:170px;border-radius:50%;position:relative;flex:none}
 .donut::after{content:"";position:absolute;inset:32px;background:var(--paper);border-radius:50%}
@@ -324,7 +327,7 @@ footer.foot::before{content:"";position:absolute;left:0;right:0;top:-13px;height
 footer .b2{letter-spacing:.35em;font-weight:800;font-size:12px}
 footer p{margin:8px 0 0;opacity:.8;font-weight:600;font-size:14px}
 
-@media (max-width:980px){.agenda-layout{grid-template-columns:1fr}.dash{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:980px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.agenda-layout{grid-template-columns:1fr}.dash{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:820px){.g2,.g3{grid-template-columns:1fr}.tstats{grid-template-columns:auto 1fr}.tstats>:last-child{grid-column:1/-1}}
 @media (max-width:640px){
   .app{margin:0;border-radius:0}
@@ -685,6 +688,9 @@ function finMonth(y,m){const r={in:0,out:0,cat:{in:{},out:{}},rows:[],fixed:0,va
   for(const t of S.fin.tx){const ds=txOcc(t,y,m);if(!ds.length)continue;const v=t.value*ds.length;r[t.type]+=v;r.cat[t.type][t.cat]=(r.cat[t.type][t.cat]||0)+v;
     if(t.type==='out'){if(t.rec==='none')r.vari+=v;else r.fixed+=v}r.rows.push({t,ds,v})}
   r.rows.sort((a,b)=>a.ds[0].localeCompare(b.ds[0]));return r}
+/* soma (entradas − saídas) de todos os meses anteriores a (y,m): é o que "sobrou" e passa para o mês seguinte */
+function finCarry(y,m){const ds=S.fin.tx.map(t=>t.date).filter(Boolean).sort();if(!ds.length)return 0;const f=parse(ds[0]);let cy=f.getFullYear(),cm=f.getMonth(),tot=0;
+  while(cy<y||(cy===y&&cm<m)){const r=finMonth(cy,cm);tot+=r.in-r.out;if(++cm>11){cm=0;cy++}}return Math.round(tot*100)/100}
 function renderPainel(m){
   const now=new Date(),td=todayStr(),h=now.getHours();
   const greet=(h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+(S.settings.name?`, ${esc(S.settings.name)}`:'');
@@ -692,7 +698,7 @@ function renderPainel(m){
   const today=dayItems(td);
   const pend=S.tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
   const late=pend.filter(t=>t.due&&t.due<td).length,dueToday=pend.filter(t=>t.due===td).length;
-  const f=finMonth(now.getFullYear(),now.getMonth());const topOut=Object.entries(f.cat.out).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const f=finMonth(now.getFullYear(),now.getMonth()),fCarry=finCarry(now.getFullYear(),now.getMonth());const topOut=Object.entries(f.cat.out).sort((a,b)=>b[1]-a[1]).slice(0,3);
   let planned=0,doneW=0,next=null;for(let i=0;i<7;i++){const ds=ymd(addDays(wkS,i));dayItems(ds,{cat:'treino'}).forEach(it=>{planned++;if(isDone(it,ds))doneW++;else if(!next&&ds>=td)next={it,ds}})}
   const goal=S.settings.workoutGoal||3;
   const gc=c=>S.goals.filter(g=>g.col===c).length;
@@ -709,7 +715,7 @@ function renderPainel(m){
     <div class="dcard"><span class="lab">Pendências</span><h3>${pend.length} tarefa${pend.length===1?'':'s'}</h3>${squig}<a class="go" href="#agenda">ver →</a>
       ${late||dueToday?`<p class="hint" style="margin-top:0">${late?`<b style="color:#b43c3c">${late} atrasada${late>1?'s':''}</b> · `:''}${dueToday} para hoje</p>`:''}
       <ul class="mini">${pend.slice(0,5).map(t=>`<li><input type="checkbox" class="round" data-tchk="${t.id}"><button class="tt" data-task="${t.id}" style="border:0;background:none;font:700 14px Nunito,sans-serif;color:inherit;cursor:pointer;text-align:left;padding:0">${esc(t.title)}</button>${t.due?`<span class="r" style="${t.due<td?'color:#b43c3c':''}">${t.due===td?'hoje':fmtShort(parse(t.due))}</span>`:''}</li>`).join('')||'<li class="empty-s">Tudo em dia ✿</li>'}</ul></div>
-    <div class="dcard tint" style="--tint:#e5ecdc"><span class="lab">Finanças · ${MESES[now.getMonth()]}</span><h3>${brl(f.in-f.out)}</h3>${squig}<a class="go" href="#financas">detalhes →</a>
+    <div class="dcard tint" style="--tint:#e5ecdc"><span class="lab">Finanças · ${MESES[now.getMonth()]}</span><h3>${brl(fCarry+f.in-f.out)}</h3>${squig}<a class="go" href="#financas">detalhes →</a>${fCarry?`<p class="hint" style="margin:0">Saldo em conta, com ${brl(fCarry)} que veio do mês anterior</p>`:''}
       <div class="big3"><div><small>Entrou</small><b style="color:var(--green)">${brl(f.in)}</b></div><div><small>Saiu</small><b style="color:var(--wine)">${brl(f.out)}</b></div><div><small>Gasto</small><b>${f.in?Math.round(f.out/f.in*100)+'%':'—'}</b></div></div>
       ${topOut.map(([c,v])=>`<div class="lrow"><i style="background:${finColor('out',c)}"></i><span>${esc(c)}</span><em>${brl(v)}</em></div>`).join('')||'<p class="empty-s">Sem lançamentos neste mês</p>'}</div>
     <div class="dcard"><span class="lab">Atividade física</span><h3>${doneW} de ${goal} treinos</h3>${squig}<a class="go" href="#treinos">semana →</a>
@@ -784,14 +790,14 @@ function donut(map,type,label){const e=Object.entries(map).sort((a,b)=>b[1]-a[1]
   let acc=0;const seg=e.map(([c,v])=>{const a=acc;acc+=v/tot*100;return `${finColor(type,c)} ${a}% ${acc}%`}).join(',');
   return `<div class="donutwrap"><div class="donut" style="background:conic-gradient(${seg})"><div class="c"><small>${label}</small><b>${brl(tot)}</b></div></div><div class="legend">${e.map(([c,v])=>`<div class="lrow"><i style="background:${finColor(type,c)}"></i><span>${esc(c)}</span><em>${brl(v)} · ${Math.round(v/tot*100)}%</em><div class="lbar"><span style="width:${v/e[0][1]*100}%;background:${finColor(type,c)}"></span></div></div>`).join('')}</div></div>`}
 function renderFinancas(m){
-  const{y,m:mo}=FIN;const r=finMonth(y,mo);const bal=r.in-r.out;const pct=r.in?Math.min(100,r.out/r.in*100):0;
+  const{y,m:mo}=FIN;const r=finMonth(y,mo);const bal=r.in-r.out;const carry=finCarry(y,mo);const acc=carry+bal;const pct=r.in?Math.min(100,r.out/r.in*100):0;
   const hist=[];for(let i=5;i>=0;i--){const d=new Date(y,mo-i,1);const x=finMonth(d.getFullYear(),d.getMonth());hist.push({lab:MESES[d.getMonth()].slice(0,3),in:x.in,out:x.out,cur:i===0})}
   const mx=Math.max(1,...hist.map(h=>Math.max(h.in,h.out)));
   let rows=r.rows;if(FIN.f!=='all')rows=rows.filter(x=>x.t.type===FIN.f);if(FIN.cat)rows=rows.filter(x=>x.t.cat===FIN.cat);
   const allCats=[...new Set(r.rows.map(x=>x.t.cat))];
   m.innerHTML=hero('Finanças','Tudo o que entra e sai, separado por categoria e com as contas fixas calculadas para você.','green',`<button class="btn mustard" id="newTx">+ Lançamento</button>`)+`
   <div class="monthnav"><button class="btn icon ghost" data-mn="-1">‹</button><h2>${MESES[mo]} ${y}</h2><button class="btn icon ghost" data-mn="1">›</button><button class="btn sm ghost" data-mn="0">Mês atual</button></div>
-  <div class="grid g3"><div class="stat in"><small>Recebimentos</small><div class="v">${brl(r.in)}</div></div><div class="stat out"><small>Despesas</small><div class="v">${brl(r.out)}</div></div><div class="stat bal"><small>Saldo do mês</small><div class="v">${brl(bal)}</div></div></div>
+  <div class="grid g4"><div class="stat prev"><small>Veio do mês anterior</small><div class="v">${brl(carry)}</div><span class="sub">${carry<0?'saldo negativo acumulado':'sobra dos meses anteriores'}</span></div><div class="stat in"><small>Recebimentos</small><div class="v">${brl(r.in)}</div></div><div class="stat out"><small>Despesas</small><div class="v">${brl(r.out)}</div></div><div class="stat bal"><small>Saldo em conta</small><div class="v">${brl(acc)}</div><span class="sub">Resultado do mês: ${bal>=0?'+':'−'} ${brl(Math.abs(bal))}</span></div></div>
   <div class="card" style="margin-top:18px"><div style="display:flex;justify-content:space-between;font-weight:800;flex-wrap:wrap;gap:6px"><span>${r.in?`Você gastou ${Math.round(r.out/r.in*100)}% do que recebeu`:'Cadastre seus recebimentos para ver quanto da renda está comprometida'}</span><span style="color:var(--muted)">Fixas ${brl(r.fixed)} · Variáveis ${brl(r.vari)}</span></div><div class="pbar" style="height:14px;--pc:${pct>90?'#b43c3c':pct>70?'var(--mustard)':'var(--sage-d)'}"><i style="width:${pct}%"></i></div></div>
   <div class="grid g2" style="margin-top:18px"><div class="card"><h3>Despesas por categoria</h3>${squig}${donut(r.cat.out,'out','Despesas')}</div><div class="card"><h3>Recebimentos por categoria</h3>${squig}${donut(r.cat.in,'in','Recebimentos')}</div></div>
   <div class="grid g2" style="margin-top:18px">
