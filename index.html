@@ -234,6 +234,9 @@ details summary{cursor:pointer;font-weight:800;color:var(--muted);margin-top:14p
 .txtabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .txrow{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:11px 4px;border-bottom:1px dashed var(--line);cursor:pointer;border-radius:10px}
 .txrow:hover{background:var(--cream)}
+.txlist{max-height:420px;overflow-y:auto;overscroll-behavior:contain;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--coral-l) transparent}
+.txlist::-webkit-scrollbar{width:8px}.txlist::-webkit-scrollbar-thumb{background:var(--coral-l);border-radius:8px}
+.txcount{font-size:12px;font-weight:800;color:var(--muted);margin-top:8px;text-align:right}
 .txrow .ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:18px}
 .txrow b{display:block;font-size:15px}
 .tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--cream-2);color:var(--ink);margin-right:4px}
@@ -806,7 +809,7 @@ function renderFinancas(m){
     <div class="card"><h3>Lançamentos do mês</h3>${squig}
       <div class="txtabs"><div class="seg">${[['all','Todos'],['in','Entradas'],['out','Saídas']].map(([k,n])=>`<button class="${FIN.f===k?'on':''}" data-ff="${k}">${n}</button>`).join('')}</div>
       <select id="fcat" style="width:auto;padding:7px 10px"><option value="">Todas as categorias</option>${allCats.map(c=>`<option ${FIN.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
-      <div>${rows.map(({t,ds,v})=>`<div class="txrow" data-tx="${t.id}"><div class="ic" style="background:${finColor(t.type,t.cat)}22;color:${finColor(t.type,t.cat)}">${t.type==='in'?'↓':'↑'}</div><div><b>${esc(t.name)}</b><span class="tag">${esc(t.cat)}</span>${t.rec!=='none'?`<span class="tag" style="background:var(--mustard-l)">↻ ${REC_N[t.rec]}${ds.length>1?` ×${ds.length}`:''}</span>`:''}<span class="tag" style="background:none;color:var(--muted)">${fmtShort(parse(ds[0]))}</span></div><div class="val ${t.type}">${t.type==='in'?'+':'−'} ${brl(v)}</div></div>`).join('')||'<p class="empty-s">Nenhum lançamento por aqui.</p>'}</div></div>
+      <div class="txlist">${rows.map(({t,ds,v})=>`<div class="txrow" data-tx="${t.id}"><div class="ic" style="background:${finColor(t.type,t.cat)}22;color:${finColor(t.type,t.cat)}">${t.type==='in'?'↓':'↑'}</div><div><b>${esc(t.name)}</b><span class="tag">${esc(t.cat)}</span>${t.rec!=='none'?`<span class="tag" style="background:var(--mustard-l)">↻ ${REC_N[t.rec]}${ds.length>1?` ×${ds.length}`:''}</span>`:''}<span class="tag" style="background:none;color:var(--muted)">${fmtShort(parse(ds[0]))}</span></div><div class="val ${t.type}">${t.type==='in'?'+':'−'} ${brl(v)}</div></div>`).join('')||'<p class="empty-s">Nenhum lançamento por aqui.</p>'}</div>${rows.length>6?`<div class="txcount">${rows.length} lançamentos · role para ver todos</div>`:''}</div>
   </div>`;
   $$('[data-mn]',m).forEach(b=>b.onclick=()=>{const n=+b.dataset.mn;const d=n?new Date(FIN.y,FIN.m+n,1):new Date();FIN.y=d.getFullYear();FIN.m=d.getMonth();render()});
   $$('[data-ff]',m).forEach(b=>b.onclick=()=>{FIN.f=b.dataset.ff;render()});
