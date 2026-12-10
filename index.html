@@ -248,6 +248,18 @@ details summary{cursor:pointer;font-weight:800;color:var(--muted);margin-top:14p
 .typetog span{display:block;text-align:center;padding:10px;border-radius:14px;background:var(--cream-2);font-weight:800;color:var(--ink);cursor:pointer}
 .typetog input:checked+span.i{background:var(--green);color:#fff}
 .typetog input:checked+span.o{background:var(--coral);color:#fff}
+.typetog input:checked+span.v{background:var(--mustard);color:var(--wine-d)}
+.typetog input:checked+span.s{background:var(--sage-d);color:#fff}
+.val.inv{color:#8a6410}.val.saq{color:var(--green)}
+.invcard{margin-top:18px;background:linear-gradient(135deg,#fbf0d3,var(--paper) 70%)}
+.invhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.invbtns{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.invpct{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink)}
+.invpct input{width:72px;padding:6px 8px}
+.lab2{display:block;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:11px;color:var(--muted)}
+.invv{font-family:Fraunces,serif;font-variation-settings:"SOFT" 100;font-weight:800;font-size:34px;color:#7a5410;margin-top:4px}
+.invv.sm{font-size:22px;color:var(--ink)}
+.invv em{font-style:normal;font-size:14px;font-family:Nunito,sans-serif}
 
 /* estudos */
 .drop{display:flex;flex-direction:column;align-items:center;text-align:center;padding:50px 20px;border:3px dashed var(--mustard);cursor:pointer;gap:6px}
@@ -431,14 +443,14 @@ function defaultState(){return{
     {id:uid(),type:'note',text:'Use "+ Foto" para pendurar fotos aqui 📌',color:'mustard',x:.92,y:30,rot:4},
   ],
   events:[],tasks:[],gDone:{},pending:{events:[],tasks:[]},
-  fin:{tx:[],cats:{in:['Salário','Estágio/Bolsa','Freela','Presente','Outros'],out:['Moradia','Alimentação','Transporte','Saúde','Educação','Lazer','Compras','Assinaturas','Beleza','Outros']}},
+  fin:{tx:[],invest:{pct:100,adj:[]},cats:{in:['Salário','Estágio/Bolsa','Freela','Presente','Outros'],out:['Moradia','Alimentação','Transporte','Saúde','Educação','Lazer','Compras','Assinaturas','Beleza','Outros']}},
   study:null,goals:[],
   wish:{cats:['Roupas','Casa','Beleza','Livros','Tecnologia'],items:[]}
 }}
 function mergeState(o){const d=defaultState();o=o||{};return{...d,...o,
   meta:{...d.meta,...(o.meta||{})},settings:{...d.settings,...(o.settings||{})},
   pending:{...d.pending,...(o.pending||{})},
-  fin:{...d.fin,...(o.fin||{}),cats:{...d.fin.cats,...((o.fin||{}).cats||{})}},
+  fin:{...d.fin,...(o.fin||{}),invest:{...d.fin.invest,...((o.fin||{}).invest||{})},cats:{...d.fin.cats,...((o.fin||{}).cats||{})}},
   wish:{...d.wish,...(o.wish||{})},gDone:o.gDone||{}}}
 
 /* armazenamento: IndexedDB (aguenta fotos e o HTML de estudos), com localStorage de reserva */
@@ -687,13 +699,15 @@ function editBoardItem(it,type){
 }
 
 /* ================= página: Dashboard ================= */
-function finMonth(y,m){const r={in:0,out:0,cat:{in:{},out:{}},rows:[],fixed:0,vari:0};
-  for(const t of S.fin.tx){const ds=txOcc(t,y,m);if(!ds.length)continue;const v=t.value*ds.length;r[t.type]+=v;r.cat[t.type][t.cat]=(r.cat[t.type][t.cat]||0)+v;
+function finMonth(y,m){const r={in:0,out:0,inv:0,saq:0,cat:{in:{},out:{}},rows:[],fixed:0,vari:0};
+  for(const t of S.fin.tx){const ds=txOcc(t,y,m);if(!ds.length)continue;const v=t.value*ds.length;r[t.type]+=v;if(r.cat[t.type])r.cat[t.type][t.cat]=(r.cat[t.type][t.cat]||0)+v;
     if(t.type==='out'){if(t.rec==='none')r.vari+=v;else r.fixed+=v}r.rows.push({t,ds,v})}
   r.rows.sort((a,b)=>a.ds[0].localeCompare(b.ds[0]));return r}
+/* quanto a conta mudou no mês: aporte sai da conta, saque volta para ela */
+const finNet=r=>r.in-r.out-r.inv+r.saq;
 /* soma (entradas − saídas) de todos os meses anteriores a (y,m): é o que "sobrou" e passa para o mês seguinte */
 function finCarry(y,m){const ds=S.fin.tx.map(t=>t.date).filter(Boolean).sort();if(!ds.length)return 0;const f=parse(ds[0]);let cy=f.getFullYear(),cm=f.getMonth(),tot=0;
-  while(cy<y||(cy===y&&cm<m)){const r=finMonth(cy,cm);tot+=r.in-r.out;if(++cm>11){cm=0;cy++}}return Math.round(tot*100)/100}
+  while(cy<y||(cy===y&&cm<m)){tot+=finNet(finMonth(cy,cm));if(++cm>11){cm=0;cy++}}return Math.round(tot*100)/100}
 function renderPainel(m){
   const now=new Date(),td=todayStr(),h=now.getHours();
   const greet=(h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+(S.settings.name?`, ${esc(S.settings.name)}`:'');
@@ -718,7 +732,7 @@ function renderPainel(m){
     <div class="dcard"><span class="lab">Pendências</span><h3>${pend.length} tarefa${pend.length===1?'':'s'}</h3>${squig}<a class="go" href="#agenda">ver →</a>
       ${late||dueToday?`<p class="hint" style="margin-top:0">${late?`<b style="color:#b43c3c">${late} atrasada${late>1?'s':''}</b> · `:''}${dueToday} para hoje</p>`:''}
       <ul class="mini">${pend.slice(0,5).map(t=>`<li><input type="checkbox" class="round" data-tchk="${t.id}"><button class="tt" data-task="${t.id}" style="border:0;background:none;font:700 14px Nunito,sans-serif;color:inherit;cursor:pointer;text-align:left;padding:0">${esc(t.title)}</button>${t.due?`<span class="r" style="${t.due<td?'color:#b43c3c':''}">${t.due===td?'hoje':fmtShort(parse(t.due))}</span>`:''}</li>`).join('')||'<li class="empty-s">Tudo em dia ✿</li>'}</ul></div>
-    <div class="dcard tint" style="--tint:#e5ecdc"><span class="lab">Finanças · ${MESES[now.getMonth()]}</span><h3>${brl(fCarry+f.in-f.out)}</h3>${squig}<a class="go" href="#financas">detalhes →</a>${fCarry?`<p class="hint" style="margin:0">Saldo em conta, com ${brl(fCarry)} que veio do mês anterior</p>`:''}
+    <div class="dcard tint" style="--tint:#e5ecdc"><span class="lab">Finanças · ${MESES[now.getMonth()]}</span><h3>${brl(fCarry+finNet(f))}</h3>${squig}<a class="go" href="#financas">detalhes →</a>${fCarry?`<p class="hint" style="margin:0">Saldo em conta, com ${brl(fCarry)} que veio do mês anterior</p>`:''}
       <div class="big3"><div><small>Entrou</small><b style="color:var(--green)">${brl(f.in)}</b></div><div><small>Saiu</small><b style="color:var(--wine)">${brl(f.out)}</b></div><div><small>Gasto</small><b>${f.in?Math.round(f.out/f.in*100)+'%':'—'}</b></div></div>
       ${topOut.map(([c,v])=>`<div class="lrow"><i style="background:${finColor('out',c)}"></i><span>${esc(c)}</span><em>${brl(v)}</em></div>`).join('')||'<p class="empty-s">Sem lançamentos neste mês</p>'}</div>
     <div class="dcard"><span class="lab">Atividade física</span><h3>${doneW} de ${goal} treinos</h3>${squig}<a class="go" href="#treinos">semana →</a>
@@ -792,29 +806,62 @@ function donut(map,type,label){const e=Object.entries(map).sort((a,b)=>b[1]-a[1]
   if(!tot)return `<p class="empty-s">Nenhum ${label.toLowerCase()} neste mês.</p>`;
   let acc=0;const seg=e.map(([c,v])=>{const a=acc;acc+=v/tot*100;return `${finColor(type,c)} ${a}% ${acc}%`}).join(',');
   return `<div class="donutwrap"><div class="donut" style="background:conic-gradient(${seg})"><div class="c"><small>${label}</small><b>${brl(tot)}</b></div></div><div class="legend">${e.map(([c,v])=>`<div class="lrow"><i style="background:${finColor(type,c)}"></i><span>${esc(c)}</span><em>${brl(v)} · ${Math.round(v/tot*100)}%</em><div class="lbar"><span style="width:${v/e[0][1]*100}%;background:${finColor(type,c)}"></span></div></div>`).join('')}</div></div>`}
+/* ================= investimento (fundo que acompanha o CDI) ================= */
+const INV_TYPES={inv:'Aporte',saq:'Saque'};
+function invFlows(upTo){const out=[];const ds=S.fin.tx.filter(t=>INV_TYPES[t.type]).map(t=>t.date).sort();if(!ds.length)return out;
+  const f=parse(ds[0]),u=parse(upTo);let cy=f.getFullYear(),cm=f.getMonth();
+  while(cy<u.getFullYear()||(cy===u.getFullYear()&&cm<=u.getMonth())){for(const t of S.fin.tx)if(INV_TYPES[t.type])for(const d of txOcc(t,cy,cm))if(d<=upTo)out.push({date:d,amt:t.type==='inv'?t.value:-t.value});if(++cm>11){cm=0;cy++}}
+  return out.sort((a,b)=>a.date.localeCompare(b.date))}
+// cdi: {'AAAA-MM-DD': % do dia}. Parte do último saldo informado do app (adj) ou do zero, aplica o CDI de cada dia útil e soma aportes/saques.
+function invValue(upTo,cdi){const flows=invFlows(upTo);const pct=(S.fin.invest.pct||100)/100;
+  const anchor=(S.fin.invest.adj||[]).filter(a=>a.date<=upTo).sort((a,b)=>a.date.localeCompare(b.date)).pop();
+  const applied=flows.reduce((s,f)=>s+f.amt,0);let v=anchor?anchor.value:0,start=anchor?anchor.date:(flows[0]||{}).date;
+  if(!start)return{value:0,applied:0,anchor:null};
+  const byDay={};flows.forEach(f=>{if(!anchor||f.date>anchor.date)byDay[f.date]=(byDay[f.date]||0)+f.amt});
+  for(let d=parse(start);ymd(d)<=upTo;d=addDays(d,1)){const k=ymd(d);if(anchor&&k===anchor.date)continue;if(cdi&&cdi[k])v*=1+cdi[k]/100*pct;v+=byDay[k]||0}
+  return{value:Math.round(v*100)/100,applied:Math.round(applied*100)/100,anchor}}
+const CDI_KEY='flr_cdi';let cdiLoading=false;
+function cdiCache(){try{return JSON.parse(localStorage.getItem(CDI_KEY)||'null')}catch(e){return null}}
+async function ensureCdi(from){const c=cdiCache(),td=todayStr();if(!from||!online()||cdiLoading)return;if(c&&c.from<=from&&c.day===td)return;
+  cdiLoading=true;try{const rows=await gs('cdi',{from});const data={};(rows||[]).forEach(([d,v])=>data[d]=v);localStorage.setItem(CDI_KEY,JSON.stringify({from,day:td,data}));render()}
+  catch(e){console.warn('cdi',e);if(/Ação desconhecida/.test(e.message))toast('Atualize o Code.gs no Apps Script para calcular o rendimento')}finally{cdiLoading=false}}
+function invCard(upTo){const c=cdiCache();const flows=invFlows(upTo);const adj=S.fin.invest.adj||[];
+  if(!flows.length&&!adj.length)return `<div class="card invcard"><h3>Investido</h3>${squig}<p class="empty-s">Lance um <b>aporte</b> em “+ Lançamento” para acompanhar o investimento e o rendimento.</p></div>`;
+  const first=[...adj.map(a=>a.date),...flows.map(f=>f.date)].sort()[0];ensureCdi(first);
+  const hasCdi=!!(c&&c.data&&c.from<=first);const r=invValue(upTo,hasCdi?c.data:null);const gain=r.value-r.applied;
+  const lastCdi=hasCdi?Object.keys(c.data).sort().pop():'';
+  return `<div class="card invcard"><div class="invhead"><div><h3>Investido</h3>${squig}</div><div class="invbtns"><button class="btn sm mustard" id="invAdj">Atualizar com o saldo do app BB</button><label class="invpct">% do CDI <input type="number" id="invPct" min="1" max="200" step="1" value="${S.fin.invest.pct||100}"></label></div></div>
+    <div class="grid g3"><div><small class="lab2">Valor atual estimado</small><div class="invv">${brl(r.value)}</div></div><div><small class="lab2">Aplicado (aportes − saques)</small><div class="invv sm">${brl(r.applied)}</div></div><div><small class="lab2">Rendimento</small><div class="invv sm" style="color:${gain>=0?'var(--green)':'var(--wine)'}">${gain>=0?'+':'−'} ${brl(Math.abs(gain))}${r.applied>0?` <em>(${(gain/r.applied*100).toFixed(2).replace('.',',')}%)</em>`:''}</div></div></div>
+    <p class="hint" style="margin-bottom:0">${r.anchor?`Partindo do saldo do app em ${fmtShort(parse(r.anchor.date))} (${brl(r.anchor.value)}). `:''}${hasCdi?`Estimativa bruta pelo CDI até ${fmtShort(parse(lastCdi))}.`:online()?'Buscando o CDI no Banco Central…':'Conecte o Google em ⚙︎ para calcular o rendimento pelo CDI.'} Para ficar exato, atualize com o saldo do app de vez em quando.</p></div>`}
+function invAdjModal(){modal({title:'Saldo do app BB',body:`<p class="hint" style="margin-top:0">Digite o saldo que aparece no app Investimentos BB. A estimativa passa a partir desse valor.</p><div class="row2"><div><label>Saldo (R$)</label><input id="a-val" type="number" step="0.01" min="0" inputmode="decimal"></div><div><label>Data do saldo</label><input id="a-date" type="date" value="${todayStr()}"></div></div>`,
+  onSave(){const value=parseFloat(String($('#a-val').value).replace(',','.')),date=$('#a-date').value;if(!(value>=0)||!date){toast('Informe o saldo e a data');return false}
+    S.fin.invest.adj=(S.fin.invest.adj||[]).filter(a=>a.date!==date).concat({date,value});save();render();toast('Saldo atualizado ✿')}})}
 function renderFinancas(m){
-  const{y,m:mo}=FIN;const r=finMonth(y,mo);const bal=r.in-r.out;const carry=finCarry(y,mo);const acc=carry+bal;const pct=r.in?Math.min(100,r.out/r.in*100):0;
+  const{y,m:mo}=FIN;const r=finMonth(y,mo);const bal=finNet(r);const carry=finCarry(y,mo);const acc=carry+bal;const pct=r.in?Math.min(100,r.out/r.in*100):0;
   const hist=[];for(let i=5;i>=0;i--){const d=new Date(y,mo-i,1);const x=finMonth(d.getFullYear(),d.getMonth());hist.push({lab:MESES[d.getMonth()].slice(0,3),in:x.in,out:x.out,cur:i===0})}
   const mx=Math.max(1,...hist.map(h=>Math.max(h.in,h.out)));
-  let rows=r.rows;if(FIN.f!=='all')rows=rows.filter(x=>x.t.type===FIN.f);if(FIN.cat)rows=rows.filter(x=>x.t.cat===FIN.cat);
-  const allCats=[...new Set(r.rows.map(x=>x.t.cat))];
+  let rows=r.rows;if(FIN.f==='inv')rows=rows.filter(x=>INV_TYPES[x.t.type]);else if(FIN.f!=='all')rows=rows.filter(x=>x.t.type===FIN.f);if(FIN.cat)rows=rows.filter(x=>x.t.cat===FIN.cat);
+  const allCats=[...new Set(r.rows.map(x=>x.t.cat).filter(Boolean))];const monthEnd=ymd(new Date(y,mo+1,0));
   m.innerHTML=hero('Finanças','Tudo o que entra e sai, separado por categoria e com as contas fixas calculadas para você.','green',`<button class="btn mustard" id="newTx">+ Lançamento</button>`)+`
   <div class="monthnav"><button class="btn icon ghost" data-mn="-1">‹</button><h2>${MESES[mo]} ${y}</h2><button class="btn icon ghost" data-mn="1">›</button><button class="btn sm ghost" data-mn="0">Mês atual</button></div>
   <div class="grid g4"><div class="stat prev"><small>Veio do mês anterior</small><div class="v">${brl(carry)}</div><span class="sub">${carry<0?'saldo negativo acumulado':'sobra dos meses anteriores'}</span></div><div class="stat in"><small>Recebimentos</small><div class="v">${brl(r.in)}</div></div><div class="stat out"><small>Despesas</small><div class="v">${brl(r.out)}</div></div><div class="stat bal"><small>Saldo em conta</small><div class="v">${brl(acc)}</div><span class="sub">Resultado do mês: ${bal>=0?'+':'−'} ${brl(Math.abs(bal))}</span></div></div>
+  ${invCard(monthEnd<todayStr()?monthEnd:todayStr())}
   <div class="card" style="margin-top:18px"><div style="display:flex;justify-content:space-between;font-weight:800;flex-wrap:wrap;gap:6px"><span>${r.in?`Você gastou ${Math.round(r.out/r.in*100)}% do que recebeu`:'Cadastre seus recebimentos para ver quanto da renda está comprometida'}</span><span style="color:var(--muted)">Fixas ${brl(r.fixed)} · Variáveis ${brl(r.vari)}</span></div><div class="pbar" style="height:14px;--pc:${pct>90?'#b43c3c':pct>70?'var(--mustard)':'var(--sage-d)'}"><i style="width:${pct}%"></i></div></div>
   <div class="grid g2" style="margin-top:18px"><div class="card"><h3>Despesas por categoria</h3>${squig}${donut(r.cat.out,'out','Despesas')}</div><div class="card"><h3>Recebimentos por categoria</h3>${squig}${donut(r.cat.in,'in','Recebimentos')}</div></div>
   <div class="grid g2" style="margin-top:18px">
     <div class="card"><h3>Últimos 6 meses</h3>${squig}<div class="bars6">${hist.map(h=>`<div class="b6 ${h.cur?'cur':''}"><div class="pair"><i title="Recebimentos ${brl(h.in)}" style="height:${h.in/mx*100}%;background:var(--sage-d)"></i><i title="Despesas ${brl(h.out)}" style="height:${h.out/mx*100}%;background:var(--coral)"></i></div><small>${h.lab}</small></div>`).join('')}</div>
       <div class="legend-cats"><span><i style="background:var(--sage-d)"></i>Recebimentos</span><span><i style="background:var(--coral)"></i>Despesas</span></div></div>
     <div class="card"><h3>Lançamentos do mês</h3>${squig}
-      <div class="txtabs"><div class="seg">${[['all','Todos'],['in','Entradas'],['out','Saídas']].map(([k,n])=>`<button class="${FIN.f===k?'on':''}" data-ff="${k}">${n}</button>`).join('')}</div>
+      <div class="txtabs"><div class="seg">${[['all','Todos'],['in','Entradas'],['out','Saídas'],['inv','Investimentos']].map(([k,n])=>`<button class="${FIN.f===k?'on':''}" data-ff="${k}">${n}</button>`).join('')}</div>
       <select id="fcat" style="width:auto;padding:7px 10px"><option value="">Todas as categorias</option>${allCats.map(c=>`<option ${FIN.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
-      <div class="txlist">${rows.map(({t,ds,v})=>`<div class="txrow" data-tx="${t.id}"><div class="ic" style="background:${finColor(t.type,t.cat)}22;color:${finColor(t.type,t.cat)}">${t.type==='in'?'↓':'↑'}</div><div><b>${esc(t.name)}</b><span class="tag">${esc(t.cat)}</span>${t.rec!=='none'?`<span class="tag" style="background:var(--mustard-l)">↻ ${REC_N[t.rec]}${ds.length>1?` ×${ds.length}`:''}</span>`:''}<span class="tag" style="background:none;color:var(--muted)">${fmtShort(parse(ds[0]))}</span></div><div class="val ${t.type}">${t.type==='in'?'+':'−'} ${brl(v)}</div></div>`).join('')||'<p class="empty-s">Nenhum lançamento por aqui.</p>'}</div>${rows.length>6?`<div class="txcount">${rows.length} lançamentos · role para ver todos</div>`:''}</div>
+      <div class="txlist">${rows.map(({t,ds,v})=>`<div class="txrow" data-tx="${t.id}">${INV_TYPES[t.type]?`<div class="ic" style="background:#e5b64e33;color:#8a6410">${t.type==='inv'?'⇢':'⇠'}</div>`:`<div class="ic" style="background:${finColor(t.type,t.cat)}22;color:${finColor(t.type,t.cat)}">${t.type==='in'?'↓':'↑'}</div>`}<div><b>${esc(t.name)}</b><span class="tag">${INV_TYPES[t.type]?(t.type==='inv'?'Aporte · sai da conta':'Saque · volta para a conta'):esc(t.cat)}</span>${t.rec!=='none'?`<span class="tag" style="background:var(--mustard-l)">↻ ${REC_N[t.rec]}${ds.length>1?` ×${ds.length}`:''}</span>`:''}<span class="tag" style="background:none;color:var(--muted)">${fmtShort(parse(ds[0]))}</span></div><div class="val ${t.type}">${t.type==='in'||t.type==='saq'?'+':'−'} ${brl(v)}</div></div>`).join('')||'<p class="empty-s">Nenhum lançamento por aqui.</p>'}</div>${rows.length>6?`<div class="txcount">${rows.length} lançamentos · role para ver todos</div>`:''}</div>
   </div>`;
   $$('[data-mn]',m).forEach(b=>b.onclick=()=>{const n=+b.dataset.mn;const d=n?new Date(FIN.y,FIN.m+n,1):new Date();FIN.y=d.getFullYear();FIN.m=d.getMonth();render()});
   $$('[data-ff]',m).forEach(b=>b.onclick=()=>{FIN.f=b.dataset.ff;render()});
   $('#fcat').onchange=e=>{FIN.cat=e.target.value;render()};
   $('#newTx').onclick=()=>txModal(null);
+  const ia=$('#invAdj');if(ia)ia.onclick=invAdjModal;
+  const ip=$('#invPct');if(ip)ip.onchange=()=>{S.fin.invest.pct=Math.max(1,+ip.value||100);save();render()};
   $$('[data-tx]',m).forEach(el=>el.onclick=()=>txModal(S.fin.tx.find(t=>t.id===el.dataset.tx)));
 }
 function txModal(t){
@@ -822,22 +869,23 @@ function txModal(t){
   const catOpts=type=>S.fin.cats[type].map(c=>`<option ${d.cat===c?'selected':''}>${esc(c)}</option>`).join('')+'<option value="__new">+ Nova categoria…</option>';
   const recurring=t&&t.rec!=='none';
   modal({title:t?'Editar lançamento':'Novo lançamento',body:`
-    <div class="typetog"><label><input type="radio" name="tt" value="in" ${d.type==='in'?'checked':''}><span class="i">↓ Recebimento</span></label><label><input type="radio" name="tt" value="out" ${d.type==='out'?'checked':''}><span class="o">↑ Despesa</span></label></div>
+    <div class="typetog"><label><input type="radio" name="tt" value="in" ${d.type==='in'?'checked':''}><span class="i">↓ Recebimento</span></label><label><input type="radio" name="tt" value="out" ${d.type==='out'?'checked':''}><span class="o">↑ Despesa</span></label><label><input type="radio" name="tt" value="inv" ${d.type==='inv'?'checked':''}><span class="v">⇢ Investimento</span></label><label><input type="radio" name="tt" value="saq" ${d.type==='saq'?'checked':''}><span class="s">⇠ Saque</span></label></div><p class="hint" id="x-invhint"></p>
     <label>Nome</label><input id="x-name" value="${esc(d.name)}" placeholder="Ex.: aluguel, salário, mercado">
-    <div class="row2"><div><label>Valor (R$)</label><input id="x-val" type="number" step="0.01" min="0" inputmode="decimal" value="${d.value}"></div><div><label>Categoria</label><select id="x-cat">${catOpts(d.type)}</select></div></div>
+    <div class="row2"><div><label>Valor (R$)</label><input id="x-val" type="number" step="0.01" min="0" inputmode="decimal" value="${d.value}"></div><div id="x-catw"><label>Categoria</label><select id="x-cat">${S.fin.cats[d.type]?catOpts(d.type):''}</select></div></div>
     <div class="row2"><div><label>Data</label><input type="date" id="x-date" value="${d.date}"></div><div><label>Recorrência</label><select id="x-rec">${Object.entries(REC_N).map(([k,n])=>`<option value="${k}" ${d.rec===k?'selected':''}>${n}</option>`).join('')}</select></div></div>
     <div id="x-untilw"><label>Repete até (opcional)</label><input type="date" id="x-until" value="${d.until||''}"></div>
     <label>Observação</label><input id="x-note" value="${esc(d.note||'')}">
     ${recurring?'<p class="hint">Lançamento recorrente: editar muda todos os meses. Para parar daqui pra frente, use "Encerrar recorrência".</p>':''}`,
     extraBtns:recurring?'<button class="btn ghost sm" id="x-end">Encerrar recorrência</button>':'',
     onOpen(){const tp=()=>$('input[name=tt]:checked').value;
-      $$('input[name=tt]').forEach(r=>r.onchange=()=>{$('#x-cat').innerHTML=catOpts(tp())});
+      const tu=()=>{const k=tp(),inv=!!INV_TYPES[k];$('#x-catw').style.visibility=inv?'hidden':'visible';if(!inv)$('#x-cat').innerHTML=catOpts(k);$('#x-invhint').textContent=k==='inv'?'Sai da conta e vai para o investimento (não conta como despesa).':k==='saq'?'Sai do investimento e volta para a conta (não conta como recebimento).':'';$('#x-invhint').style.display=inv?'':'none';$('#x-name').placeholder=inv?`Opcional (padrão: ${INV_TYPES[k]} RF LP High)`:'Ex.: aluguel, salário, mercado'};
+      $$('input[name=tt]').forEach(r=>r.onchange=tu);tu();
       $('#x-cat').onchange=e=>{if(e.target.value==='__new'){const n=(prompt('Nome da nova categoria:')||'').trim();if(n&&!S.fin.cats[tp()].includes(n)){S.fin.cats[tp()].push(n);save()}d.cat=n;$('#x-cat').innerHTML=catOpts(tp());if(n)$('#x-cat').value=n}};
       const ru=()=>$('#x-untilw').style.display=$('#x-rec').value==='none'?'none':'';$('#x-rec').onchange=ru;ru();
       const xe=$('#x-end');if(xe)xe.onclick=()=>{const u=ymd(new Date(FIN.y,FIN.m,0));if(!confirm(`Encerrar "${t.name}"? Ele continua nos meses anteriores e some a partir de ${MESES[FIN.m]}.`))return;if(u<t.date)S.fin.tx=S.fin.tx.filter(x=>x!==t);else t.until=u;save();closeModal();render();toast('Recorrência encerrada')}},
-    onSave(){const name=$('#x-name').value.trim(),value=parseFloat(String($('#x-val').value).replace(',','.')),cat=$('#x-cat').value,date=$('#x-date').value;
-      if(!name){toast('Dê um nome');return false}if(!(value>0)){toast('Informe um valor');return false}if(!cat||cat==='__new'){toast('Escolha a categoria');return false}if(!date){toast('Escolha a data');return false}
-      const rec=$('#x-rec').value;const o={type:$('input[name=tt]:checked').value,name,value,cat,date,rec,until:rec==='none'?'':$('#x-until').value,note:$('#x-note').value.trim()};
+    onSave(){const type=$('input[name=tt]:checked').value,inv=!!INV_TYPES[type];const name=$('#x-name').value.trim()||(inv?INV_TYPES[type]+' RF LP High':''),value=parseFloat(String($('#x-val').value).replace(',','.')),cat=inv?'':$('#x-cat').value,date=$('#x-date').value;
+      if(!name){toast('Dê um nome');return false}if(!(value>0)){toast('Informe um valor');return false}if(!inv&&(!cat||cat==='__new')){toast('Escolha a categoria');return false}if(!date){toast('Escolha a data');return false}
+      const rec=$('#x-rec').value;const o={type,name,value,cat,date,rec,until:rec==='none'?'':$('#x-until').value,note:$('#x-note').value.trim()};
       if(t)Object.assign(t,o);else S.fin.tx.push({id:uid(),...o});save();render()},
     onDelete:t?()=>{S.fin.tx=S.fin.tx.filter(x=>x!==t);save();render()}:null});
 }
